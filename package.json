@@ -1,0 +1,49 @@
+{
+  "name": "word-style-cleaner",
+  "version": "1.0.0",
+  "description": "本地 Word 文档样式清理与替换工具",
+  "main": "electron/main.js",
+  "author": "Word Style Cleaner",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:backend": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-backend.ps1",
+    "dist": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-backend.ps1 && electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.local.wordstylecleaner",
+    "productName": "Word样式清理工具",
+    "artifactName": "${productName}-${version}-便携版.${ext}",
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "build-resources"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "backend-dist/word-style-cleaner-backend.exe",
+        "to": "backend/word-style-cleaner-backend.exe"
+      }
+    ],
+    "win": {
+      "icon": "build-resources/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
+  }
+}

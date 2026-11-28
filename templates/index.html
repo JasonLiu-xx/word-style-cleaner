@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Word 样式清理工具</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #f0f2f5;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.container {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+  padding: 32px;
+  width: 100%;
+  max-width: 560px;
+}
+
+h1 {
+  text-align: center;
+  font-size: 24px;
+  color: #1a1a1a;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #888;
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+
+.drop-zone {
+  border: 2px dashed #d0d5dd;
+  border-radius: 12px;
+  padding: 36px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #fafbfc;
+}
+
+.drop-zone:hover, .drop-zone.dragover {
+  border-color: #4f8ef7;
+  background: #f0f6ff;
+}
+
+.drop-zone .icon {
+  font-size: 40px;
+  margin-bottom: 12px;
+}
+
+.drop-zone .text {
+  color: #666;
+  font-size: 15px;
+}
+
+.drop-zone .text em {
+  color: #4f8ef7;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.drop-zone .hint {
+  color: #aaa;
+  font-size: 12px;
+  margin-top: 8px;
+}
+
+#fileInput { display: none; }
+
+.file-info {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #f8f9fb;
+  border-radius: 10px;
+  margin-top: 16px;
+}
+
+.file-info.show { display: flex; }
+
+.file-info .file-icon {
+  font-size: 28px;
+}
+
+.file-info .file-name {
+  flex: 1;
+  font-size: 14px;
+  color: #333;
+  word-break: break-all;
+}
+
+.file-info .file-size {
+  font-size: 12px;
+  color: #999;
+}
+
+.file-info .remove-btn {
+  background: none;
+  border: none;
+  font-size: 18px;
+  color: #ccc;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.file-info .remove-btn:hover { color: #f56c6c; }
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.btn {
+  flex: 1;
+  padding: 14px;
+  border: none;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-preview {
+  background: #f0f2f5;
+  color: #555;
+}
+
+.btn-preview:hover:not(:disabled) {
+  background: #e4e6e9;
+}
+
+.btn-clean {
+  background: #4f8ef7;
+  color: #fff;
+}
+
+.btn-clean:hover:not(:disabled) {
+  background: #3b7ae0;
+}
+
+.stats {
+  display: none;
+  margin-top: 24px;
+  padding: 18px;
+  background: #f8f9fb;
+  border-radius: 12px;
+}
+
+.stats.show { display: block; }
+
+.stats h3 {
+  font-size: 14px;
+  color: #666;
+  margin-bottom: 14px;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stat-item {
+  text-align: center;
+  padding: 12px 8px;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.stat-item .num {
+  font-size: 28px;
+  font-weight: 700;
+  color: #333;
+}
+
+.stat-item .num.removed { color: #f56c6c; }
+.stat-item .num.kept { color: #67c23a; }
+
+.stat-item .label {
+  font-size: 12px;
+  color: #999;
+  margin-top: 4px;
+}
+
+.used-list {
+  margin-top: 16px;
+}
+
+.used-list summary {
+  font-size: 13px;
+  color: #888;
+  cursor: pointer;
+  user-select: none;
+}
+
+.used-list .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.used-list .tag {
+  display: inline-block;
+  padding: 3px 10px;
+  background: #e8f0fe;
+  color: #4f8ef7;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.loading {
+  display: none;
+  text-align: center;
+  margin-top: 20px;
+}
+
+.loading.show { display: block; }
+
+.spinner {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid #e0e0e0;
+  border-top-color: #4f8ef7;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.toast {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-80px);
+  background: #333;
+  color: #fff;
+  padding: 12px 24px;
+  border-radius: 10px;
+  font-size: 14px;
+  transition: transform 0.3s;
+  z-index: 100;
+}
+
+.toast.show {
+  transform: translateX(-50%) translateY(0);
+}
+
+.toast.error { background: #f56c6c; }
+.toast.success { background: #67c23a; }
+
+/* Tabs */
+.tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 20px;
+  background: #f0f2f5;
+  border-radius: 10px;
+  padding: 3px;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  background: transparent;
+  color: #888;
+  transition: all 0.2s;
+}
+
+.tab-btn.active {
+  background: #fff;
+  color: #1a1a1a;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+
+/* Replace panel */
+.replace-panel { display: none; }
+.replace-panel.show { display: block; }
+
+.styles-panel {
+  display: none;
+  margin-top: 16px;
+  border: 1px solid #e4e6e9;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.styles-panel.show { display: block; }
+
+.styles-header {
+  padding: 12px 16px;
+  background: #f8f9fb;
+  border-bottom: 1px solid #e4e6e9;
+}
+
+.styles-search {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #e0e3e8;
+  border-radius: 8px;
+  font-size: 13px;
+  outline: none;
+}
+
+.styles-search:focus { border-color: #4f8ef7; }
+
+.type-filters {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.type-filter {
+  padding: 3px 10px;
+  border: 1px solid #e0e3e8;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  color: #666;
+}
+
+.type-filter.active {
+  border-color: #4f8ef7;
+  background: #f0f6ff;
+  color: #4f8ef7;
+}
+
+.styles-count {
+  font-size: 12px;
+  color: #999;
+  padding: 8px 16px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.styles-list {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.style-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border-bottom: 1px solid #f5f5f5;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.style-item:hover { background: #f8f9fb; }
+
+.style-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #4f8ef7;
+  flex-shrink: 0;
+}
+
+.style-name {
+  flex: 1;
+  font-size: 13px;
+  color: #333;
+  word-break: break-all;
+}
+
+.style-meta {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.type-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  background: #f0f2f5;
+  color: #888;
+}
+
+.count-tag {
+  font-size: 11px;
+  color: #aaa;
+}
+
+/* Target select */
+.target-select {
+  display: none;
+  margin-top: 16px;
+}
+
+.target-select.show { display: block; }
+
+.target-select label {
+  display: block;
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 6px;
+}
+
+.target-select select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #e0e3e8;
+  border-radius: 8px;
+  font-size: 14px;
+  background: #fff;
+  outline: none;
+  appearance: auto;
+}
+
+.target-select select:focus { border-color: #4f8ef7; }
+
+.target-select .hint {
+  font-size: 12px;
+  color: #aaa;
+  margin-top: 6px;
+}
+
+.btn-replace {
+  background: #e6a23c;
+  color: #fff;
+}
+
+.btn-replace:hover:not(:disabled) {
+  background: #d4922a;
+}
+
+.btn-export {
+  background: #67c23a;
+  color: #fff;
+  display: none;
+}
+
+.btn-export:hover:not(:disabled) {
+  background: #529e2e;
+}
+
+.btn-export.show { display: block; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>📝 Word 样式清理工具</h1>
+  <p class="subtitle">删除 .docx 中未使用的样式定义，或将指定样式替换为其他样式</p>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-mode="clean">🧹 样式清理</button>
+    <button class="tab-btn" data-mode="replace">🔄 样式替换</button>
+  </div>
+
+  <div class="drop-zone" id="dropZone">
+    <div class="icon">📄</div>
+    <div class="text">拖拽文件到此处，或 <em>点击选择</em></div>
+    <div class="hint">仅支持 .docx 格式</div>
+  </div>
+  <input type="file" id="fileInput" accept=".docx">
+
+  <div class="file-info" id="fileInfo">
+    <span class="file-icon">📘</span>
+    <span class="file-name" id="fileName"></span>
+    <span class="file-size" id="fileSize"></span>
+    <button class="remove-btn" id="removeBtn">✕</button>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-preview" id="btnPreview" disabled>预览分析</button>
+    <button class="btn btn-clean" id="btnClean" disabled>清理</button>
+    <button class="btn btn-replace" id="btnReplace" disabled style="display:none">执行替换</button>
+  </div>
+  <div class="actions" style="margin-top:8px">
+    <button class="btn btn-export" id="btnExport">📥 导出文件</button>
+  </div>
+
+  <div class="replace-panel" id="replacePanel">
+    <div class="styles-panel" id="stylesPanel">
+      <div class="styles-header">
+        <input type="text" class="styles-search" id="stylesSearch" placeholder="搜索样式名称...">
+        <div class="type-filters" id="typeFilters">
+          <button class="type-filter active" data-type="all">全部</button>
+          <button class="type-filter" data-type="paragraph">段落</button>
+          <button class="type-filter" data-type="character">字符</button>
+          <button class="type-filter" data-type="table">表格</button>
+        </div>
+      </div>
+      <div class="styles-count" id="stylesCount">共 0 个样式</div>
+      <div class="styles-list" id="stylesList"></div>
+    </div>
+
+    <div class="target-select" id="targetSelect">
+      <label>替换为目标样式：</label>
+      <select id="targetStyle">
+        <option value="">-- 请选择目标样式 --</option>
+      </select>
+      <div class="hint">源样式列表只显示内容实际套用的样式。可选择同类型的任意目标样式。</div>
+    </div>
+  </div>
+
+  <div class="loading" id="loading">
+    <span class="spinner"></span>
+    <span id="loadingText">正在处理...</span>
+  </div>
+
+  <div class="stats" id="stats">
+    <h3 id="statsTitle">分析结果</h3>
+    <div class="stats-grid">
+      <div class="stat-item">
+        <div class="num" id="statTotal">-</div>
+        <div class="label">总样式数</div>
+      </div>
+      <div class="stat-item">
+        <div class="num kept" id="statUsed">-</div>
+        <div class="label">实际使用</div>
+      </div>
+      <div class="stat-item">
+        <div class="num" id="statDependencies">-</div>
+        <div class="label">依赖与默认</div>
+      </div>
+      <div class="stat-item">
+        <div class="num removed" id="statRemoved">-</div>
+        <div class="label" id="statRemovedLabel">可删除</div>
+      </div>
+    </div>
+    <div class="used-list" id="usedList">
+      <details>
+        <summary>实际使用的样式</summary>
+        <div class="tags" id="usedTags"></div>
+      </details>
+      <details>
+        <summary>因依赖或默认规则保留的样式</summary>
+        <div class="tags" id="dependencyTags"></div>
+      </details>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const fileInfo = document.getElementById('fileInfo');
+const fileName = document.getElementById('fileName');
+const fileSize = document.getElementById('fileSize');
+const removeBtn = document.getElementById('removeBtn');
+const btnPreview = document.getElementById('btnPreview');
+const btnClean = document.getElementById('btnClean');
+const btnReplace = document.getElementById('btnReplace');
+const btnExport = document.getElementById('btnExport');
+const replacePanel = document.getElementById('replacePanel');
+const stylesPanel = document.getElementById('stylesPanel');
+const targetSelect = document.getElementById('targetSelect');
+const loading = document.getElementById('loading');
+const loadingText = document.getElementById('loadingText');
+const stats = document.getElementById('stats');
+const statsTitle = document.getElementById('statsTitle');
+
+let selectedFile = null;
+let currentMode = 'clean';
+let allStylesData = [];
+let selectedStyleIds = new Set();
+let activeTypeFilter = 'all';
+let processedFileId = null;
+let busy = false;
+
+function showToast(msg, type = '') {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = 'toast show ' + type;
+  setTimeout(() => { toast.className = 'toast'; }, 3000);
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, options);
+  const contentType = response.headers.get('content-type') || '';
+  let data = null;
+  if (contentType.includes('application/json')) {
+    data = await response.json();
+  }
+  if (!response.ok || (data && data.error)) {
+    throw new Error((data && data.error) || `请求失败（HTTP ${response.status}）`);
+  }
+  if (!data) throw new Error('服务器返回了无效响应');
+  return data;
+}
+
+async function fetchProcessedFile(fileId) {
+  const response = await fetch('/download?file_id=' + encodeURIComponent(fileId));
+  if (!response.ok) {
+    let message = `下载失败（HTTP ${response.status}）`;
+    try {
+      const data = await response.json();
+      if (data.error) message = data.error;
+    } catch (_) {}
+    throw new Error(message);
+  }
+  const blob = await response.blob();
+  if (!blob.size) throw new Error('服务器返回了空文件');
+  return blob;
+}
+
+function updateActionState() {
+  btnPreview.disabled = busy || !selectedFile;
+  btnClean.disabled = busy || !selectedFile;
+  btnExport.disabled = busy || !processedFileId;
+  removeBtn.disabled = busy;
+  fileInput.disabled = busy;
+  document.querySelectorAll('.tab-btn').forEach(btn => { btn.disabled = busy; });
+  updateReplaceButton();
+}
+
+function setLoading(show, text) {
+  busy = show;
+  loading.classList.toggle('show', show);
+  if (text) loadingText.textContent = text;
+  updateActionState();
+}
+
+function setFile(file) {
+  if (!file || !file.name.toLowerCase().endsWith('.docx')) {
+    showToast('请选择 .docx 文件', 'error');
+    return;
+  }
+  selectedFile = file;
+  fileName.textContent = file.name;
+  fileSize.textContent = formatSize(file.size);
+  fileInfo.classList.add('show');
+  btnExport.classList.remove('show');
+  processedFileId = null;
+  stats.classList.remove('show');
+  stylesPanel.classList.remove('show');
+  targetSelect.classList.remove('show');
+  selectedStyleIds.clear();
+  allStylesData = [];
+  updateActionState();
+}
+
+function clearFile() {
+  if (busy) return;
+  selectedFile = null;
+  fileInput.value = '';
+  fileInfo.classList.remove('show');
+  btnExport.classList.remove('show');
+  processedFileId = null;
+  stats.classList.remove('show');
+  stylesPanel.classList.remove('show');
+  targetSelect.classList.remove('show');
+  selectedStyleIds.clear();
+  allStylesData = [];
+  updateActionState();
+}
+
+dropZone.addEventListener('click', () => { if (!busy) fileInput.click(); });
+dropZone.addEventListener('dragover', event => {
+  event.preventDefault();
+  if (!busy) dropZone.classList.add('dragover');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', event => {
+  event.preventDefault();
+  dropZone.classList.remove('dragover');
+  if (!busy && event.dataTransfer.files.length) setFile(event.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files.length) setFile(fileInput.files[0]);
+});
+removeBtn.addEventListener('click', clearFile);
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (busy) return;
+    document.querySelectorAll('.tab-btn').forEach(item => item.classList.remove('active'));
+    btn.classList.add('active');
+    currentMode = btn.dataset.mode;
+    const isReplace = currentMode === 'replace';
+    btnClean.style.display = isReplace ? 'none' : '';
+    btnReplace.style.display = isReplace ? '' : 'none';
+    replacePanel.classList.toggle('show', isReplace);
+    stats.classList.remove('show');
+    stylesPanel.classList.remove('show');
+    targetSelect.classList.remove('show');
+    selectedStyleIds.clear();
+    updateActionState();
+  });
+});
+
+function renderStyleTags(id, names) {
+  const tags = document.getElementById(id);
+  tags.replaceChildren();
+  names.forEach(name => {
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = name;
+    tags.appendChild(tag);
+  });
+}
+
+function showCleaningSummary(data, cleaned = false) {
+  statsTitle.textContent = cleaned ? '清理结果' : '分析结果';
+  document.getElementById('statTotal').textContent = data.total;
+  document.getElementById('statUsed').textContent = data.used_count;
+  document.getElementById('statDependencies').textContent = data.dependency_count;
+  document.getElementById('statRemoved').textContent = data.unused_count;
+  document.getElementById('statRemovedLabel').textContent = cleaned ? '已删除' : '可删除';
+  renderStyleTags('usedTags', data.used);
+  renderStyleTags('dependencyTags', data.dependencies);
+  stats.classList.add('show');
+}
+
+btnPreview.addEventListener('click', async () => {
+  if (!selectedFile || busy) return;
+  setLoading(true, '正在分析...');
+  try {
+    const form = new FormData();
+    form.append('file', selectedFile);
+    if (currentMode === 'replace') form.append('mode', 'all');
+    const data = await requestJson('/preview', { method: 'POST', body: form });
+
+    if (currentMode === 'replace') {
+      allStylesData = data.all_styles;
+      selectedStyleIds.clear();
+      renderStylesList();
+      populateTargetDropdown();
+      stylesPanel.classList.add('show');
+      targetSelect.classList.add('show');
+      showToast(`分析完成，实际使用 ${data.used_count} 个样式`, 'success');
+    } else {
+      showCleaningSummary(data);
+      showToast('分析完成', 'success');
+    }
+  } catch (error) {
+    showToast(error.message, 'error');
+  } finally {
+    setLoading(false);
+  }
+});
+
+btnClean.addEventListener('click', async () => {
+  if (!selectedFile || busy) return;
+  setLoading(true, '正在清理...');
+  try {
+    const form = new FormData();
+    form.append('file', selectedFile);
+    const data = await requestJson('/process', { method: 'POST', body: form });
+
+    const blob = await fetchProcessedFile(data.file_id);
+    selectedFile = new File([blob], selectedFile.name, {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    });
+    fileSize.textContent = formatSize(selectedFile.size);
+    processedFileId = data.file_id;
+    btnExport.classList.add('show');
+
+    showCleaningSummary(data, true);
+    showToast('清理完成', 'success');
+  } catch (error) {
+    showToast(error.message, 'error');
+  } finally {
+    setLoading(false);
+  }
+});
+
+function styleById(styleId) {
+  return allStylesData.find(style => style.id === styleId);
+}
+
+function selectedType() {
+  for (const styleId of selectedStyleIds) {
+    const style = styleById(styleId);
+    if (style) return style.type;
+  }
+  return null;
+}
+
+function setStyleSelected(style, checked) {
+  const existingType = selectedType();
+  if (checked && existingType && existingType !== style.type) {
+    showToast('一次只能选择同一类型的源样式', 'error');
+    return false;
+  }
+  if (checked) selectedStyleIds.add(style.id);
+  else selectedStyleIds.delete(style.id);
+  populateTargetDropdown();
+  updateReplaceButton();
+  return true;
+}
+
+function renderStylesList() {
+  const search = document.getElementById('stylesSearch').value.toLowerCase();
+  const filtered = allStylesData.filter(style => {
+    if (style.status !== 'used') return false;
+    if (activeTypeFilter !== 'all' && style.type !== activeTypeFilter) return false;
+    return !search || style.name.toLowerCase().includes(search);
+  });
+  document.getElementById('stylesCount').textContent = `共 ${filtered.length} 个样式`;
+
+  const list = document.getElementById('stylesList');
+  list.replaceChildren();
+  if (!filtered.length) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'padding:20px;text-align:center;color:#aaa;font-size:13px';
+    empty.textContent = '没有匹配的样式';
+    list.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach(style => {
+    const item = document.createElement('div');
+    item.className = 'style-item';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = selectedStyleIds.has(style.id);
+    const name = document.createElement('span');
+    name.className = 'style-name';
+    name.textContent = style.name;
+    const meta = document.createElement('div');
+    meta.className = 'style-meta';
+    const type = document.createElement('span');
+    type.className = 'type-tag';
+    type.textContent = style.type;
+    const count = document.createElement('span');
+    count.className = 'count-tag';
+    count.textContent = `${style.count}次`;
+    meta.append(type, count);
+    item.append(checkbox, name, meta);
+
+    checkbox.addEventListener('change', () => {
+      if (!setStyleSelected(style, checkbox.checked)) checkbox.checked = false;
+    });
+    item.addEventListener('click', event => {
+      if (event.target === checkbox) return;
+      const next = !checkbox.checked;
+      if (setStyleSelected(style, next)) checkbox.checked = next;
+    });
+    list.appendChild(item);
+  });
+}
+
+document.getElementById('stylesSearch').addEventListener('input', renderStylesList);
+document.querySelectorAll('.type-filter').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.type-filter').forEach(item => item.classList.remove('active'));
+    btn.classList.add('active');
+    activeTypeFilter = btn.dataset.type;
+    renderStylesList();
+  });
+});
+
+function populateTargetDropdown() {
+  const select = document.getElementById('targetStyle');
+  const previous = select.value;
+  select.replaceChildren();
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  const type = selectedType();
+  placeholder.textContent = type ? '-- 请选择目标样式 --' : '-- 请先选择源样式 --';
+  select.appendChild(placeholder);
+
+  if (type) {
+    allStylesData
+      .filter(style => style.type === type && !selectedStyleIds.has(style.id))
+      .forEach(style => {
+        const option = document.createElement('option');
+        option.value = style.id;
+        option.textContent = `${style.name}（${style.type}）`;
+        select.appendChild(option);
+      });
+  }
+  if ([...select.options].some(option => option.value === previous)) select.value = previous;
+}
+
+document.getElementById('targetStyle').addEventListener('change', updateReplaceButton);
+
+function updateReplaceButton() {
+  const target = document.getElementById('targetStyle').value;
+  btnReplace.disabled = busy || !selectedFile || selectedStyleIds.size === 0 || !target;
+}
+
+async function refreshStylesAfterReplace(fileId) {
+  const form = new FormData();
+  form.append('file_id', fileId);
+  form.append('mode', 'all');
+  const data = await requestJson('/preview-file', { method: 'POST', body: form });
+  allStylesData = data.all_styles;
+  selectedStyleIds.clear();
+  renderStylesList();
+  populateTargetDropdown();
+}
+
+btnReplace.addEventListener('click', async () => {
+  if (!selectedFile || !selectedStyleIds.size || busy) return;
+  const target = document.getElementById('targetStyle').value;
+  if (!target) return;
+  setLoading(true, '正在替换...');
+  try {
+    const form = new FormData();
+    form.append('file', selectedFile);
+    form.append('old_style_ids', JSON.stringify([...selectedStyleIds]));
+    form.append('new_style_id', target);
+    const data = await requestJson('/replace', { method: 'POST', body: form });
+    const blob = await fetchProcessedFile(data.file_id);
+    selectedFile = new File([blob], selectedFile.name, {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    });
+    fileSize.textContent = formatSize(selectedFile.size);
+    processedFileId = data.file_id;
+    btnExport.classList.add('show');
+    await refreshStylesAfterReplace(data.file_id);
+    showToast(
+      `替换完成：${data.replaced_paragraphs} 段落、${data.replaced_runs} 文字、${data.replaced_tables} 表格`,
+      'success'
+    );
+  } catch (error) {
+    showToast(error.message, 'error');
+  } finally {
+    setLoading(false);
+  }
+});
+
+btnExport.addEventListener('click', () => {
+  if (!processedFileId || busy) {
+    showToast('没有可导出的文件', 'error');
+    return;
+  }
+  window.location.href = '/download?file_id=' + encodeURIComponent(processedFileId);
+});
+
+updateActionState();
+</script>
+
+</body>
+</html>
