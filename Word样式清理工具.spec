@@ -5,7 +5,7 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_dynamic_libs
 
 
-datas = [("templates", "templates")]
+datas = [("templates", "templates"), ("static", "static")]
 binaries = collect_dynamic_libs("lxml")
 
 # Conda builds link Python and lxml extensions to DLLs in <prefix>/Library/bin.

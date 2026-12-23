@@ -212,8 +212,27 @@ class StyleCleanerTests(unittest.TestCase):
         self.assertEqual("application/json", response.content_type)
         self.assertIn("error", response.get_json())
 
+    def test_partial_cleanup_preserves_unselected_dependencies(self):
+        source = os.path.join(self.temp_dir.name, "templates.docx")
+        document = Document()
+        base = document.styles.add_style("TemplateBase", WD_STYLE_TYPE.PARAGRAPH)
+        child = document.styles.add_style("TemplateChild", WD_STYLE_TYPE.PARAGRAPH)
+        child.base_style = base
+        document.styles.add_style("Discard", WD_STYLE_TYPE.PARAGRAPH)
+        document.add_paragraph("Text")
+        document.save(source)
+        with open(source, "rb") as stream:
+            result = self.client.post("/process", data={
+                "file": (stream, "templates.docx"),
+                "style_ids": json.dumps(["TemplateBase", "Discard"]),
+            }).get_json()
+        self.assertEqual(1, result["removed"])
+        output = app._get_result(result["file_id"])["path"]
+        self.assertEqual(style_names(source) - {"Discard"}, style_names(output))
+        self.assertEqual([], dangling_style_references(output))
+
     def test_style_names_are_not_rendered_with_inner_html(self):
-        template = os.path.join(os.path.dirname(app.__file__), "templates", "index.html")
+        template = os.path.join(os.path.dirname(app.__file__), "static", "studio.js")
         with open(template, encoding="utf-8") as stream:
             source = stream.read()
         self.assertNotIn("innerHTML", source)

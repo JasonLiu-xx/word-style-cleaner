@@ -402,13 +402,26 @@ def _rewrite_zip(input_path, output_path, replacements):
                         shutil.copyfileobj(src, dst, length=1024 * 1024)
 
 
-def clean_styles(input_path, output_path):
+def clean_styles(input_path, output_path, selected_ids=None):
     """删除未使用样式，同时保留默认样式及完整依赖闭包。"""
     validate_docx(input_path)
     analysis = analyze_styles_for_cleaning(input_path)
     catalog = analysis["catalog"]
     keep_ids = analysis["keep_ids"]
     removed_ids = catalog["by_id"].keys() - keep_ids
+    if selected_ids is not None:
+        selected = set(selected_ids)
+        if not selected or not selected <= removed_ids:
+            raise DocumentValidationError("请选择当前文档中可清理的样式")
+        # Preserving a template style also protects its base, linked styles and numbering.
+        if selected != removed_ids:
+            keep_ids = _dependency_closure(
+                catalog, catalog["by_id"].keys() - selected, set(),
+                analysis["numbering"], analysis["effects"],
+            )
+            removed_ids = selected - keep_ids
+            if not removed_ids:
+                raise DocumentValidationError("选中样式被其他保留样式依赖，已全部保护")
     for item in catalog["styles"]:
         if item["id"] in removed_ids:
             catalog["root"].remove(item["element"])
@@ -435,8 +448,8 @@ def clean_styles(input_path, output_path):
     _rewrite_zip(input_path, output_path, replacements)
     return {
         **_style_summary(analysis),
-        "removed": analysis["removed"],
-        "kept": analysis["kept"],
+        "removed": len(removed_ids),
+        "kept": analysis["total"] - len(removed_ids),
     }
 
 
@@ -629,12 +642,19 @@ def process():
     try:
         input_path = _save_upload(upload, tmp_dir)
         output_path = os.path.join(tmp_dir, "output.docx")
-        stats = clean_styles(input_path, output_path)
+        selected = None
+        if "style_ids" in request.form:
+            selected = json.loads(request.form["style_ids"])
+            if not isinstance(selected, list) or not all(isinstance(s, str) for s in selected):
+                raise DocumentValidationError("清理列表格式无效")
+        stats = clean_styles(input_path, output_path, selected)
         file_id = _register_result(
             output_path, tmp_dir, upload.filename, "_样式已清理",
         )
         registered = True
         return jsonify({"file_id": file_id, **stats})
+    except json.JSONDecodeError:
+        return _json_error("清理列表格式无效")
     except DocumentValidationError as exc:
         return _json_error(str(exc))
     except Exception:

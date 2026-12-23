@@ -21,3 +21,4 @@ release/
 *.docm
 *.dotx
 *.dotm
+/output/playwright/

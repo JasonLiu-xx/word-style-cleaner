@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_dynamic_libs
 
-datas = [("templates", "templates")]
+datas = [("templates", "templates"), ("static", "static")]
 binaries = collect_dynamic_libs("lxml")
 conda_bin = Path(sys.prefix) / "Library" / "bin"
 runtime_dll_names = [

@@ -67,10 +67,8 @@ function configureDownloads() {
 
 async function createWindow(baseUrl) {
   mainWindow = new BrowserWindow({
-    width: 720, height: 700,
-    minWidth: 640, minHeight: 620,
-    maxWidth: 840, maxHeight: 900,
-    maximizable: false,
+    width: 1120, height: 820,
+    minWidth: 780, minHeight: 620,
     center: true,
     title: APP_NAME, show: false, autoHideMenuBar: true, backgroundColor: '#f0f2f5',
     icon: app.isPackaged ? process.execPath : path.join(__dirname, '..', 'build-resources', 'icon.png'),
